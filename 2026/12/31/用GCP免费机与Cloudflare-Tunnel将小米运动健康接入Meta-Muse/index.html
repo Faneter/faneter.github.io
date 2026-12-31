@@ -1,0 +1,837 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Faneter">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="小米运动健康（Mi Fitness）并未向个人开发者开放官方云端 OAuth API，想把步数、睡眠、心率、压力等数据自动交给第三方 AI 助手（如 Meta Muse）长期追踪分析，通常需要绕道 Apple 健康或 Android Health Connect。本文记录一套不依赖手机健康枢纽中转、不开放 VPS 任何公网入站端口、完全隐藏服务器真实 IP 的自动化部署方案，以及实战中遇到的 8">
+<meta property="og:type" content="article">
+<meta property="og:title" content="零公网入站、隐藏源站 IP：用 GCP 免费机 + Cloudflare Tunnel 将小米运动健康接入 Meta Muse 实战与踩坑全记录">
+<meta property="og:url" content="https://blog.faneter.top/2026/12/31/%E7%94%A8GCP%E5%85%8D%E8%B4%B9%E6%9C%BA%E4%B8%8ECloudflare-Tunnel%E5%B0%86%E5%B0%8F%E7%B1%B3%E8%BF%90%E5%8A%A8%E5%81%A5%E5%BA%B7%E6%8E%A5%E5%85%A5Meta-Muse/index.html">
+<meta property="og:site_name" content="Faneter&#39;s Blog">
+<meta property="og:description" content="小米运动健康（Mi Fitness）并未向个人开发者开放官方云端 OAuth API，想把步数、睡眠、心率、压力等数据自动交给第三方 AI 助手（如 Meta Muse）长期追踪分析，通常需要绕道 Apple 健康或 Android Health Connect。本文记录一套不依赖手机健康枢纽中转、不开放 VPS 任何公网入站端口、完全隐藏服务器真实 IP 的自动化部署方案，以及实战中遇到的 8">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-31T08:58:50.000Z">
+<meta property="article:modified_time" content="2026-12-31T09:01:04.536Z">
+<meta property="article:author" content="Faneter">
+<meta property="article:tag" content="Cloudflare">
+<meta property="article:tag" content="Docker">
+<meta property="article:tag" content="GCP">
+<meta property="article:tag" content="工具">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>零公网入站、隐藏源站 IP：用 GCP 免费机 + Cloudflare Tunnel 将小米运动健康接入 Meta Muse 实战与踩坑全记录 - Faneter&#39;s Blog</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"blog.faneter.top","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Faneter&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="零公网入站、隐藏源站 IP：用 GCP 免费机 + Cloudflare Tunnel 将小米运动健康接入 Meta Muse 实战与踩坑全记录"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-12-31 16:58" pubdate>
+          2026年12月31日 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          26 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">零公网入站、隐藏源站 IP：用 GCP 免费机 + Cloudflare Tunnel 将小米运动健康接入 Meta Muse 实战与踩坑全记录</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>小米运动健康（Mi Fitness）并未向个人开发者开放官方云端 OAuth API，想把步数、睡眠、心率、压力等数据自动交给第三方 AI 助手（如 <strong>Meta Muse</strong>）长期追踪分析，通常需要绕道 Apple 健康或 Android Health Connect。本文记录一套<strong>不依赖手机健康枢纽中转、不开放 VPS 任何公网入站端口、完全隐藏服务器真实 IP</strong> 的自动化部署方案，以及实战中遇到的 <strong>8 个真实坑点与排错方法</strong>。</p>
+<h2 id="一、架构设计与方案选型"><a href="#一、架构设计与方案选型" class="headerlink" title="一、架构设计与方案选型"></a>一、架构设计与方案选型</h2><h3 id="1-整体数据链路"><a href="#1-整体数据链路" class="headerlink" title="1. 整体数据链路"></a>1. 整体数据链路</h3><p><code>小米手环/手表 → 手机小米运动健康 App → 小米云 → GCP e2-micro（Docker 定时同步至本地 SQLite）→ 127.0.0.1:8321（FastAPI REST + OpenAPI）→ cloudflared 加密出站隧道 → Cloudflare 边缘 WAF / 限流 → Meta Muse 自定义连接器</code></p>
+<h3 id="2-为什么这样选型"><a href="#2-为什么这样选型" class="headerlink" title="2. 为什么这样选型"></a>2. 为什么这样选型</h3><table>
+<thead>
+<tr>
+<th align="left">维度</th>
+<th align="left">最终选择</th>
+<th align="left">核心考量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>数据抓取中枢</strong></td>
+<td align="left"><code>HUAYUE1024/mi-fitness-mcp-cn</code>（Docker）</td>
+<td align="left">原生支持中国大陆（<code>cn</code>）全区域、SQLite 增量存储、单端口 FastAPI REST + OpenAPI 与 <code>X-API-Key</code> 鉴权</td>
+</tr>
+<tr>
+<td align="left"><strong>内网公网暴露</strong></td>
+<td align="left"><strong>Cloudflare Tunnel</strong>（<code>cloudflared</code>）</td>
+<td align="left">纯出站加密隧道，无需在 VPS 开放 80&#x2F;443 入站端口，真实源站 IP 完全不出现在 DNS 记录中</td>
+</tr>
+<tr>
+<td align="left"><strong>SSH 运维入口</strong></td>
+<td align="left"><strong>Tailscale SSH</strong></td>
+<td align="left">无需开放公网 22 端口，配合 GCP 防火墙彻底关闭全部公网入站（Ingress）</td>
+</tr>
+<tr>
+<td align="left"><strong>AI 客户端接入</strong></td>
+<td align="left"><strong>Meta Muse Custom Connector</strong></td>
+<td align="left">消费端 Muse 从 Meta 云端发起请求，需公网 HTTPS 端点；支持将 <code>X-API-Key</code> 存入 <strong>Secure Credentials Store</strong></td>
+</tr>
+</tbody></table>
+<h3 id="3-GCP-费用避坑：200-GiB-免费额度与-Cloudflare-的真实计费"><a href="#3-GCP-费用避坑：200-GiB-免费额度与-Cloudflare-的真实计费" class="headerlink" title="3. GCP 费用避坑：200 GiB 免费额度与 Cloudflare 的真实计费"></a>3. GCP 费用避坑：200 GiB 免费额度与 Cloudflare 的真实计费</h3><p>在 Google Cloud（GCP）免费 <code>e2-micro</code> 上使用 Cloudflare Tunnel，有一个极易踩中的计费冷知识：</p>
+<ul>
+<li><strong>Standard Tier 的 200 GiB&#x2F;月免费出站不包含 Cloudflare</strong>：Cloudflare 是 Google Cloud <strong>CDN Interconnect（CDN 互连）</strong> 认证合作伙伴，GCP 发往 Cloudflare 的出站流量会自动走直连互连链路，账单归类为独立 SKU <strong><code>Network Data Transfer Out via Carrier Peering Network</code></strong>，无法抵扣 Standard Tier 的 200 GiB 免费出站池，直接按 <strong>$0.04–$0.06&#x2F;GB</strong> 计费。</li>
+<li><strong>为什么依然优先选 Cloudflare Tunnel 而非 Tailscale Funnel</strong>：<ol>
+<li>个人健康数据同步属于<strong>免费入站流量（Ingress）</strong>；Muse 查询返回纯文本 JSON 与 <code>cloudflared</code> 心跳合计每月仅约 <strong>0.05–0.3 GB</strong>，按 $0.04–$0.06&#x2F;GB 计算，月费用仅 <strong>$0.002–$0.018</strong>（不到 2 美分）。</li>
+<li>若持有 <strong>Google AI Pro</strong> 每月附带的 <strong>$10 Google Cloud 开发者赠金</strong>（可覆盖 Compute Engine 及网络费用），这笔极微额费用可完全自动抵扣，实际自付为 <strong>$0</strong>，同时还能白嫖 Cloudflare 的自定义域名、边缘 WAF 规则与速率限制。</li>
+</ol>
+</li>
+</ul>
+<h2 id="二、分步部署指南"><a href="#二、分步部署指南" class="headerlink" title="二、分步部署指南"></a>二、分步部署指南</h2><h3 id="第一步：GCP-防火墙收口与环境确认"><a href="#第一步：GCP-防火墙收口与环境确认" class="headerlink" title="第一步：GCP 防火墙收口与环境确认"></a>第一步：GCP 防火墙收口与环境确认</h3><ol>
+<li><strong>关闭全部公网入站（Ingress）</strong>：由于使用 <strong>Tailscale SSH</strong> 登录，可在 <strong>VPC network → Firewall</strong> 中删除或禁用所有公网入站规则（包括 <code>default-allow-ssh</code>、<code>80</code>、<code>443</code>）。<ul>
+<li><strong>切勿关闭默认出站（Egress）规则</strong>：Tailscale、Docker 镜像拉取、小米云同步和 Cloudflare Tunnel 均依赖出站连接，且 GCP 防火墙为有状态防火墙（Stateful），放行出站即自动允许回包。</li>
+<li><strong>不要删除网卡外部 IP</strong>：删除外部 IP 会导致 VM 失去公网访问能力，除非额外购买付费的 Cloud NAT。</li>
+<li><strong>关于 <code>default-allow-internal</code></strong>：单机部署时误删该规则无任何影响（Docker 容器间与 <code>127.0.0.1</code> 通信不经过 VPC 防火墙），仅在同 VPC 下新增第二台以上 VM 需要内网互通时才需补回 <code>10.128.0.0/9</code>。</li>
+</ul>
+</li>
+<li><strong>确认 Docker 环境</strong>：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">uname</span> -m &amp;&amp; docker --version &amp;&amp; docker compose version<br></code></pre></td></tr></table></figure>
+
+<h3 id="第二步：部署-mi-fitness-mcp-cn-容器"><a href="#第二步：部署-mi-fitness-mcp-cn-容器" class="headerlink" title="第二步：部署 mi-fitness-mcp-cn 容器"></a>第二步：部署 <code>mi-fitness-mcp-cn</code> 容器</h3><ol>
+<li><strong>创建工作目录并生成三套独立强随机密钥</strong>：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">sudo</span> <span class="hljs-built_in">mkdir</span> -p /opt/mi-fitness/data<br><span class="hljs-built_in">sudo</span> <span class="hljs-built_in">chown</span> -R <span class="hljs-string">&quot;<span class="hljs-variable">$USER</span>:<span class="hljs-variable">$USER</span>&quot;</span> /opt/mi-fitness<br><span class="hljs-built_in">chmod</span> 700 /opt/mi-fitness /opt/mi-fitness/data<br><span class="hljs-built_in">cd</span> /opt/mi-fitness<br><br><span class="hljs-built_in">cat</span> &lt;&lt;<span class="hljs-string">EOF &gt; .env</span><br><span class="hljs-string">MI_FITNESS_TIMEZONE=Asia/Shanghai</span><br><span class="hljs-string">MI_FITNESS_API_KEY=$(openssl rand -hex 32)</span><br><span class="hljs-string">MI_FITNESS_ADMIN_KEY=$(openssl rand -hex 32)</span><br><span class="hljs-string">MI_FITNESS_SECRET_KEY=$(openssl rand -hex 32)</span><br><span class="hljs-string">MI_FITNESS_ALLOWED_HOSTS=127.0.0.1,localhost,mfit.example.com</span><br><span class="hljs-string">EOF</span><br><span class="hljs-built_in">chmod</span> 600 .<span class="hljs-built_in">env</span><br></code></pre></td></tr></table></figure>
+
+<ul>
+<li><code>MI_FITNESS_API_KEY</code>：数据 API 访问密钥（供 Muse 存入安全凭据库）。</li>
+<li><code>MI_FITNESS_ADMIN_KEY</code>：Web 登录与密钥管理独立密钥。</li>
+<li><code>MI_FITNESS_SECRET_KEY</code>：Docker 无系统密钥环时用于 <strong>AES-256-GCM</strong> 本地加密存储小米凭据的主密钥。</li>
+<li><code>MI_FITNESS_ALLOWED_HOSTS</code>：允许访问的域名白名单，需提前填入后续绑定的子域名（如 <code>mfit.example.com</code>）。</li>
+<li><strong>安全红线</strong>：部署在反向代理或隧道后方时，<strong>严禁设置 <code>MI_FITNESS_TRUST_LOOPBACK=1</code></strong>。</li>
+</ul>
+<ol start="2">
+<li><strong>精确匹配容器非 root UID 目录权限</strong>：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash">CONTAINER_UID=$(docker run --<span class="hljs-built_in">rm</span> --entrypoint <span class="hljs-built_in">id</span> ghcr.io/huayue1024/mi-fitness-mcp-cn:latest -u)<br>CONTAINER_GID=$(docker run --<span class="hljs-built_in">rm</span> --entrypoint <span class="hljs-built_in">id</span> ghcr.io/huayue1024/mi-fitness-mcp-cn:latest -g)<br><span class="hljs-built_in">sudo</span> <span class="hljs-built_in">chown</span> -R <span class="hljs-string">&quot;<span class="hljs-variable">$&#123;CONTAINER_UID&#125;</span>:<span class="hljs-variable">$&#123;CONTAINER_GID&#125;</span>&quot;</span> /opt/mi-fitness/data<br></code></pre></td></tr></table></figure>
+
+<ol start="3">
+<li><strong>编写 <code>docker-compose.yml</code> 并启动</strong>（端口严格绑定回环 <code>127.0.0.1</code>）：</li>
+</ol>
+<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs yaml"><span class="hljs-attr">services:</span><br>  <span class="hljs-attr">mi-fitness:</span><br>    <span class="hljs-attr">image:</span> <span class="hljs-string">ghcr.io/huayue1024/mi-fitness-mcp-cn:latest</span><br>    <span class="hljs-attr">container_name:</span> <span class="hljs-string">mi-fitness</span><br>    <span class="hljs-attr">restart:</span> <span class="hljs-string">unless-stopped</span><br>    <span class="hljs-attr">ports:</span><br>      <span class="hljs-bullet">-</span> <span class="hljs-string">&quot;127.0.0.1:8321:8321&quot;</span><br>    <span class="hljs-attr">volumes:</span><br>      <span class="hljs-bullet">-</span> <span class="hljs-string">./data:/data</span><br>    <span class="hljs-attr">env_file:</span><br>      <span class="hljs-bullet">-</span> <span class="hljs-string">.env</span><br></code></pre></td></tr></table></figure>
+
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker compose up -d<br><span class="hljs-built_in">sleep</span> 15<br><span class="hljs-built_in">source</span> .<span class="hljs-built_in">env</span><br>curl -sS -H <span class="hljs-string">&quot;X-API-Key: <span class="hljs-variable">$&#123;MI_FITNESS_API_KEY&#125;</span>&quot;</span> <span class="hljs-string">&quot;http://127.0.0.1:8321/api/status?deep=false&quot;</span> &amp;&amp; <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;&quot;</span><br></code></pre></td></tr></table></figure>
+
+<h3 id="第三步：小米账号授权、历史同步与-Cron-定时任务"><a href="#第三步：小米账号授权、历史同步与-Cron-定时任务" class="headerlink" title="第三步：小米账号授权、历史同步与 Cron 定时任务"></a>第三步：小米账号授权、历史同步与 Cron 定时任务</h3><ol>
+<li><strong>解决海外 GCP 节点登录中国大陆（<code>cn</code>）账号问题</strong>：<br>海外 IP 直接密码登录会触发图形验证码，直接扫码又会因出口被识别为海外（如 <code>sg</code>）而被拒绝。最稳妥的解法是<strong>经 Tailscale 临时借用本机国内代理出口</strong>（确保代理规则对 <code>xiaomi.com</code>&#x2F;<code>mi.com</code> 走 <code>DIRECT</code>），并附加 <code>--allow-unconfirmed-region</code> 参数进行终端扫码：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker <span class="hljs-built_in">exec</span> -it -e HTTPS_PROXY=<span class="hljs-string">&quot;http://&lt;本机Tailscale_IP&gt;:&lt;代理端口&gt;&quot;</span> \<br>  mi-fitness mi-fitness-mcp setup --allow-unconfirmed-region<br></code></pre></td></tr></table></figure>
+
+<p>选择 <strong><code>1</code>（终端扫码）</strong>。非小米手机可使用<strong>米家 App（首页右上角 <code>+</code> → 扫一扫）<strong>或</strong>小米商城 App</strong> 扫描终端二维码确认授权。</p>
+<ol start="2">
+<li><strong>脱离代理验证连通性并执行首次历史同步</strong>：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs bash">docker <span class="hljs-built_in">exec</span> -it mi-fitness mi-fitness-mcp doctor<br>docker <span class="hljs-built_in">exec</span> -it mi-fitness mi-fitness-mcp <span class="hljs-built_in">sync</span> --start-date 2026-12-01<br>docker compose restart &amp;&amp; <span class="hljs-built_in">sleep</span> 15<br><span class="hljs-built_in">source</span> .<span class="hljs-built_in">env</span><br>curl -sS -H <span class="hljs-string">&quot;X-API-Key: <span class="hljs-variable">$&#123;MI_FITNESS_API_KEY&#125;</span>&quot;</span> <span class="hljs-string">&quot;http://127.0.0.1:8321/api/status?deep=true&quot;</span> &amp;&amp; <span class="hljs-built_in">echo</span> <span class="hljs-string">&quot;&quot;</span><br>docker <span class="hljs-built_in">exec</span> mi-fitness mi-fitness-mcp brief --days 7<br></code></pre></td></tr></table></figure>
+
+<ol start="3">
+<li><strong>配置每 2 小时自动增量同步（Cron）</strong>：<br>先执行 <code>which docker</code> 确认绝对路径（通常为 <code>/usr/bin/docker</code>），再用 <code>crontab -e</code> 添加带时间戳日志的定时任务（注意 crontab 中 <code>%</code> 需转义为 <code>\%</code>）：</li>
+</ol>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs cron">0 */2 * * * echo &quot;=== $(date &#x27;+\%F \%T&#x27;) ===&quot; &gt;&gt; /opt/mi-fitness/sync.log &amp;&amp; /usr/bin/docker exec mi-fitness mi-fitness-mcp sync &gt;&gt; /opt/mi-fitness/sync.log 2&gt;&amp;1<br></code></pre></td></tr></table></figure>
+
+<h3 id="第四步：Cloudflare-Tunnel-与边缘安全加固"><a href="#第四步：Cloudflare-Tunnel-与边缘安全加固" class="headerlink" title="第四步：Cloudflare Tunnel 与边缘安全加固"></a>第四步：Cloudflare Tunnel 与边缘安全加固</h3><ol>
+<li><p><strong>创建隧道与公网路由</strong>：</p>
+<ul>
+<li>在 Cloudflare Dashboard 进入 <strong>Networking → Tunnels</strong>，新建 <code>Cloudflared</code> 隧道（如 <code>mi-fitness-tunnel</code>），按页面命令在 VPS 安装并注册 <code>systemd</code> 服务。</li>
+<li>在隧道「路由」中点击 <strong>「添加路由」→「已发布的应用程序」</strong>：<ul>
+<li><strong>子域名</strong>：建议带随机前缀（如 <code>mfit-7x9k2</code>，下文以 <code>mfit.example.com</code> 示意）</li>
+<li><strong>路径</strong>：留空</li>
+<li><strong>Service URL</strong>：<code>http://127.0.0.1:8321</code>（注意是 <code>http://</code>）</li>
+<li><strong>其他应用程序设置</strong>：保持默认，<strong>不要</strong>开启 Cloudflare Access 登录页或 Turnstile 人机验证。</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p><strong>配置安全规则（<code>域名 → 安全性 → 安全规则</code>）</strong>：</p>
+<ul>
+<li><strong>自定义规则 1（接入前，临时放行 <code>/openapi.json</code> 供 Muse 解析）</strong>：<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">(http.host eq &quot;mfit.example.com&quot; and not starts_with(http.request.uri.path, &quot;/api/&quot;) and http.request.uri.path ne &quot;/openapi.json&quot;)<br></code></pre></td></tr></table></figure>
+操作选 <strong>阻止（Block）</strong>。</li>
+<li><strong>速率限制规则</strong>：<ul>
+<li>表达式：<code>(http.host eq &quot;mfit.example.com&quot;)</code></li>
+<li>速率：<strong>10 次 &#x2F; 10 秒钟</strong>，操作选 <strong>阻止</strong>，持续时间选 <strong>10 秒</strong>（或免费版允许的最长周期）。</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><p><strong>验证公网隔离与 API 可用性</strong>：</p>
+</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">DOMAIN=<span class="hljs-string">&quot;mfit.example.com&quot;</span><br>curl -sS -o /dev/null -w <span class="hljs-string">&quot;root status: %&#123;http_code&#125;\n&quot;</span> <span class="hljs-string">&quot;https://<span class="hljs-variable">$&#123;DOMAIN&#125;</span>/&quot;</span><br><span class="hljs-built_in">source</span> /opt/mi-fitness/.env<br>curl -sS -w <span class="hljs-string">&quot;\nauth status: %&#123;http_code&#125;\n&quot;</span> -H <span class="hljs-string">&quot;X-API-Key: <span class="hljs-variable">$&#123;MI_FITNESS_API_KEY&#125;</span>&quot;</span> <span class="hljs-string">&quot;https://<span class="hljs-variable">$&#123;DOMAIN&#125;</span>/api/status?deep=false&quot;</span><br></code></pre></td></tr></table></figure>
+
+<p>确认根路径返回 <strong><code>403</code></strong>、带密钥的 API 返回 <strong><code>200</code></strong>。</p>
+<h3 id="第五步：接入-Meta-Muse-与收尾收紧"><a href="#第五步：接入-Meta-Muse-与收尾收紧" class="headerlink" title="第五步：接入 Meta Muse 与收尾收紧"></a>第五步：接入 Meta Muse 与收尾收紧</h3><ol>
+<li><strong>在 Muse 中创建 Custom Connector</strong>：<br>在 Muse 聊天框发送以下提示词（<strong>切勿在普通聊天文本中粘贴明文密钥</strong>）：<blockquote>
+<p>请创建一个名为「Mi Fitness」的自定义连接器，接入我的个人健康数据 REST API：Base URL 为 <code>https://mfit.example.com</code>，所有请求在 Header 中携带 <code>X-API-Key</code>（请引导我存入 Secure Credentials Store），带该密钥读取 <code>https://mfit.example.com/openapi.json</code> 获取可用端点，并仅使用 <code>GET</code> 只读接口查询健康与运动数据。</p>
+</blockquote>
+</li>
+<li><strong>存入密钥并验证查询</strong>：按 Muse 弹出的安全表单存入 <code>mfit.example.com</code> 与 <code>MI_FITNESS_API_KEY</code>，验证可正常读取睡眠、步数、心率等真实数据后，即可在 Muse 中设定每日晨报或周报任务。</li>
+<li><strong>接入完成后的终极收紧（推荐）</strong>：<br>Muse 解析完 <code>openapi.json</code> 后，将 Cloudflare <strong>自定义规则 1</strong> 更新为同时锁定 <code>/api/</code> 路径与 Muse 连接器的 <code>User-Agent</code> 前缀（动作选 <strong>阻止</strong>）：</li>
+</ol>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">(http.host eq &quot;mfit.example.com&quot; and (not starts_with(http.request.uri.path, &quot;/api/&quot;) or not starts_with(http.user_agent, &quot;Muse-MiFitness-Connector/&quot;)))<br></code></pre></td></tr></table></figure>
+
+<p>同时建议在 Muse 的 <strong>Settings → Data controls</strong> 中关闭「用于改进 AI 模型」选项。</p>
+<h2 id="三、实战踩坑与排错清单"><a href="#三、实战踩坑与排错清单" class="headerlink" title="三、实战踩坑与排错清单"></a>三、实战踩坑与排错清单</h2><table>
+<thead>
+<tr>
+<th align="left">序号</th>
+<th align="left">报错现象</th>
+<th align="left">根本原因</th>
+<th align="left">解决方案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>1</strong></td>
+<td align="left">启动后 <code>curl</code> 报 <code>Connection reset by peer</code>，日志报 <code>PermissionError: &#39;/data/mi-fitness-mcp&#39;</code></td>
+<td align="left"><code>e2-micro</code> 冷启动耗时 10–25 秒；且容器以非 root UID 运行，无权写入宿主机 <code>chmod 700</code> 的 <code>./data</code></td>
+<td align="left">读取镜像内 UID&#x2F;GID，用 <code>sudo chown -R &quot;${CONTAINER_UID}:${CONTAINER_GID}&quot; /opt/mi-fitness/data</code> 精确授权后重启，无需放宽 <code>777</code></td>
+</tr>
+<tr>
+<td align="left"><strong>2</strong></td>
+<td align="left">执行 <code>login</code> 报 <code>NoKeyringError</code></td>
+<td align="left">Docker 无桌面密钥环，程序拒绝明文落盘小米凭据</td>
+<td align="left">在 <code>.env</code> 中追加 32 字节随机 <code>MI_FITNESS_SECRET_KEY</code>，并用 <code>docker compose up -d</code> 重建容器（<code>restart</code> 不会加载新环境变量）</td>
+</tr>
+<tr>
+<td align="left"><strong>3</strong></td>
+<td align="left">密码登录触发图形验证码；手动提取浏览器 <code>passToken</code> 后报 <code>RuntimeError: Xiaomi login identity mismatch</code>（小米返回 <code>code: 70016</code>）</td>
+<td align="left">Edge 地址栏弹窗会截断 Cookie；且网页端 <code>i.mi.com</code> 签发的 <code>passToken</code> 无法在海外 GCP 节点换取 <code>miothealth</code> 会话令牌</td>
+<td align="left">放弃网页端 <code>passToken</code>，改用 <code>mi-fitness-mcp setup</code> 的终端扫码直接签发 <code>miothealth</code> 专用凭据</td>
+</tr>
+<tr>
+<td align="left"><strong>4</strong></td>
+<td align="left">海外 GCP 终端扫码报 <code>小米扫码票据为 sg，与所选区域 cn 不符</code></td>
+<td align="left">GCP 出口 IP 被小米地理路由至新加坡（<code>sg</code>），拒绝签发 <code>cn</code> 票据</td>
+<td align="left">经 Tailscale 临时挂本机国内代理（<code>xiaomi.com</code> 直连）并加上 <code>--allow-unconfirmed-region</code> 完成一次扫码，后续同步即可脱离代理直连</td>
+</tr>
+<tr>
+<td align="left"><strong>5</strong></td>
+<td align="left">非小米手机没有「设置 → 小米账号」扫码入口</td>
+<td align="left">终端提示默认针对小米系统</td>
+<td align="left">直接用已登录小米账号的<strong>米家 App</strong>（右上角 <code>+</code> → 扫一扫）或<strong>小米商城 App</strong> 扫码确认</td>
+</tr>
+<tr>
+<td align="left"><strong>6</strong></td>
+<td align="left">同步并重启后，<code>/api/status?deep=false</code> 仍显示 <code>&quot;connected&quot;: false</code></td>
+<td align="left"><code>deep=false</code> 为懒加载离线检查，启动时不主动探测小米云</td>
+<td align="left">改用 <code>?deep=true</code> 触发实时连通检测，并用 <code>mi-fitness-mcp brief --days 7</code> 确认 SQLite 已有数据</td>
+</tr>
+<tr>
+<td align="left"><strong>7</strong></td>
+<td align="left">Cloudflare 速率限制报 <code>not entitled: http.request.headers</code>；公网 <code>curl</code> 报 <code>Host not allowed</code></td>
+<td align="left">Cloudflare 免费版速率限制不支持引用请求头字段；后端默认拒绝未登记的 <code>Host</code> 头</td>
+<td align="left">速率限制只保留 <code>(http.host eq &quot;mfit.example.com&quot;)</code>；在 <code>.env</code> 添加 <code>MI_FITNESS_ALLOWED_HOSTS</code> 并 <code>up -d</code> 重建</td>
+</tr>
+<tr>
+<td align="left"><strong>8</strong></td>
+<td align="left">Muse 成功读取 <code>/openapi.json</code>，但调用 <code>/api/*</code> 全被 Cloudflare 返回 <code>403 Attention Required</code></td>
+<td align="left">本地 <code>curl</code> 走 HTTP&#x2F;2 会将请求头强制转为小写 <code>x-api-key</code>，而 <strong>Muse 走 <code>HTTP/1.1</code> 保留了大写 <code>X-API-Key</code></strong>，被自定义规则中的小写匹配误杀</td>
+<td align="left">禁用或删除 Cloudflare 边缘的 <code>x-api-key</code> 请求头自定义规则，将密钥校验交由后端 FastAPI 负责</td>
+</tr>
+</tbody></table>
+<h2 id="四、最终安全模型与日常维护建议"><a href="#四、最终安全模型与日常维护建议" class="headerlink" title="四、最终安全模型与日常维护建议"></a>四、最终安全模型与日常维护建议</h2><h3 id="1-三层纵深防御总结"><a href="#1-三层纵深防御总结" class="headerlink" title="1. 三层纵深防御总结"></a>1. 三层纵深防御总结</h3><ul>
+<li><strong>网络层</strong>：GCP 关闭全部公网入站，Cloudflare Tunnel 纯出站连接，源站 IP 完全不可见。</li>
+<li><strong>边缘层</strong>：Cloudflare 自定义规则将公网访问压缩至「仅 <code>/api/</code> + <code>Muse-MiFitness-Connector/</code> 前缀」，叠加单 IP <strong>10 次 &#x2F; 10 秒</strong> 速率限制，普通扫描与高频爆破均在边缘截断，不消耗 GCP 流量。</li>
+<li><strong>应用层</strong>：后端强制校验 <code>MI_FITNESS_ALLOWED_HOSTS</code> 与 <strong>256 位随机 <code>MI_FITNESS_API_KEY</code></strong>，且 Muse 连接器代码限定仅发 <code>GET</code> 只读请求并屏蔽 <code>/api/auth</code>。</li>
+</ul>
+<h3 id="2-日常运维与同步习惯"><a href="#2-日常运维与同步习惯" class="headerlink" title="2. 日常运维与同步习惯"></a>2. 日常运维与同步习惯</h3><ul>
+<li><strong>手机端同步习惯</strong>：Android 手机在系统设置中为「小米运动健康」开启自启动、允许后台运行并关闭电池优化后，通常可自动静默上云；iPhone 受限于 iOS 后台策略，建议每天早起或运动结束后顺手打开一次 App 停留 5–10 秒，确保最新数据上传小米云。</li>
+<li><strong>凭据失效处理</strong>：小米 <code>passToken</code> 为长期凭据，但修改密码、退出登录或在小米安全中心踢出设备时会失效；若 <code>/opt/mi-fitness/sync.log</code> 出现同步报错，按第三步重新扫码刷新即可。</li>
+<li><strong>规则维护</strong>：若未来 Muse 升级连接器变更了 <code>User-Agent</code> 前缀导致返回 403，在 Cloudflare <strong>安全性 → 分析</strong> 采样日志中查看新的 <code>User-Agent</code> 并同步更新自定义规则 1 即可恢复。</li>
+</ul>
+<hr>
+<p><em>Powered by Gemini</em></p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/%E5%B7%A5%E5%85%B7/" class="print-no-link">#工具</a>
+      
+        <a href="/tags/GCP/" class="print-no-link">#GCP</a>
+      
+        <a href="/tags/Cloudflare/" class="print-no-link">#Cloudflare</a>
+      
+        <a href="/tags/Docker/" class="print-no-link">#Docker</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>零公网入站、隐藏源站 IP：用 GCP 免费机 + Cloudflare Tunnel 将小米运动健康接入 Meta Muse 实战与踩坑全记录</div>
+      <div>https://blog.faneter.top/2026/12/31/用GCP免费机与Cloudflare-Tunnel将小米运动健康接入Meta-Muse/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Faneter</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年12月31日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by-sa/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by-sa/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="SA - 相同方式共享">
+                    <i class="iconfont icon-cc-sa"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/08/20/Protothreads%E5%BA%93%E5%AD%A6%E4%B9%A0-%E4%B8%80-%E9%98%BB%E5%A1%9E%E7%AD%89%E5%BE%85/" title="Protothreads库学习(一) - 阻塞等待">
+                        <span class="hidden-mobile">Protothreads库学习(一) - 阻塞等待</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
